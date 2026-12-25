@@ -1,0 +1,58 @@
+name: Publicar PWA iPhone - Escandallo Hilatura
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Compilar PWA Offline (admite proyecto descomprimido o archivo .zip)
+        run: |
+          if [ -f "package.json" ]; then
+            npm install
+            npm run build
+            OUT_DIR="dist"
+          else
+            ZIP_FILE=$(ls -1 *.zip | head -n 1)
+            unzip -o "$ZIP_FILE"
+            cd Escandallo_iPhone_PWA
+            npm install
+            npm run build
+            OUT_DIR="Escandallo_iPhone_PWA/dist"
+          fi
+          echo "OUT_DIR=$OUT_DIR" >> $GITHUB_ENV
+
+      - name: Configurar GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Subir artefacto web
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ env.OUT_DIR }}
+
+      - name: Publicar en HTTPS
+        id: deployment
+        uses: actions/deploy-pages@v4
